@@ -10,8 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -78,13 +78,11 @@ fun Dashboard() {
     fun checkNetwork() {
 
         try {
-
             val manager = context.getSystemService(
                 Context.CONNECTIVITY_SERVICE
             ) as ConnectivityManager
 
             val network = manager.activeNetwork
-
             val capabilities =
                 manager.getNetworkCapabilities(network)
 
@@ -122,7 +120,6 @@ fun Dashboard() {
             checked = true
 
         } catch (e: Exception) {
-
             status = "Pemeriksaan Gagal"
             description = e.message ?: "Terjadi kesalahan."
             statusColor = AccentRed
@@ -150,7 +147,6 @@ fun Dashboard() {
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
-
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
 
@@ -186,9 +182,7 @@ fun Dashboard() {
 
                     Column(
                         modifier = Modifier.padding(20.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
                         Text(
@@ -238,7 +232,7 @@ fun Dashboard() {
 
                 FeatureCard(
                     title = "Pemindai Perangkat",
-                    description = "Periksa perangkat di jaringan lokal",
+                    description = "Kenali dan pantau perangkat Wi-Fi",
                     onClick = {
                         showScanner = true
                     }
@@ -269,9 +263,7 @@ fun Dashboard() {
                     description = "Panduan pengaturan router"
                 )
 
-                Spacer(
-                    modifier = Modifier.height(20.dp)
-                )
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
                     "WiFi Guardian • Version 1.0",
@@ -287,9 +279,7 @@ fun Dashboard() {
 }
 
 @Composable
-fun DeviceScannerScreen(
-    onBack: () -> Unit
-) {
+fun DeviceScannerScreen(onBack: () -> Unit) {
 
     val context = LocalContext.current
 
@@ -309,6 +299,56 @@ fun DeviceScannerScreen(
         mutableStateOf<String?>(null)
     }
 
+    var trustedDevices by remember {
+        mutableStateOf(
+            DeviceTrustStore.getTrustedDevices(context)
+        )
+    }
+
+    var selectedDevice by remember {
+        mutableStateOf<DeviceInfo?>(null)
+    }
+
+    var aliasInput by remember {
+        mutableStateOf("")
+    }
+
+    fun refreshTrustedDevices() {
+        trustedDevices =
+            DeviceTrustStore.getTrustedDevices(context)
+    }
+
+    fun startScan() {
+
+        if (scanning) return
+
+        scanning = true
+        scanned = false
+        error = null
+        devices = emptyList()
+
+        NetworkScanner.scan(
+            context.applicationContext
+        ) { result, message ->
+
+            devices = result
+            error = message
+            scanned = true
+            scanning = false
+            refreshTrustedDevices()
+        }
+    }
+
+    val trustedCount = devices.count { device ->
+        !device.isRouter &&
+            DeviceTrustStore.isTrusted(context, device)
+    }
+
+    val newCount = devices.count { device ->
+        !device.isRouter &&
+            !DeviceTrustStore.isTrusted(context, device)
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = DarkBackground
@@ -319,7 +359,6 @@ fun DeviceScannerScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
-
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
@@ -347,10 +386,12 @@ fun DeviceScannerScreen(
             )
 
             Text(
-                "Pantau perangkat yang merespons di jaringan Wi-Fi lokal.",
+                "Pantau dan kenali perangkat di jaringan Wi-Fi lokal.",
                 color = Color.LightGray,
                 fontSize = 13.sp
             )
+
+            // STATUS PEMINDAIAN
 
             Card(
                 colors = CardDefaults.cardColors(
@@ -361,9 +402,7 @@ fun DeviceScannerScreen(
 
                 Column(
                     modifier = Modifier.padding(18.dp),
-
-                    verticalArrangement =
-                        Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
 
                     Text(
@@ -377,22 +416,22 @@ fun DeviceScannerScreen(
                         when {
                             scanning -> "Sedang memindai..."
                             error != null -> "Pemindaian gagal"
-                            scanned -> "Pemindaian selesai"
+                            scanned && devices.isNotEmpty() ->
+                                "Pemindaian selesai"
+                            scanned ->
+                                "Tidak ada perangkat merespons"
                             else -> "Siap memindai"
                         },
-
                         color = when {
                             scanning -> AccentOrange
                             error != null -> AccentRed
                             else -> AccentGreen
                         },
-
-                        fontSize = 20.sp,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.Bold
                     )
 
                     if (scanning) {
-
                         LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth(),
                             color = AccentBlue
@@ -402,46 +441,47 @@ fun DeviceScannerScreen(
                     Text(
                         when {
                             scanning ->
-                                "Memeriksa perangkat dalam jaringan lokal."
+                                "Sedang memeriksa perangkat di jaringan lokal."
 
                             error != null ->
                                 error ?: "Terjadi kesalahan."
 
                             scanned ->
-                                "Ditemukan ${devices.size} perangkat."
+                                "Ditemukan ${devices.size} perangkat yang merespons."
 
                             else ->
                                 "Pastikan HP terhubung ke Wi-Fi sebelum memulai."
                         },
-
                         color = Color.LightGray,
                         fontSize = 13.sp
                     )
 
+                    if (scanned && error == null) {
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+
+                            Text(
+                                "Tepercaya: $trustedCount",
+                                color = AccentGreen,
+                                fontSize = 12.sp
+                            )
+
+                            Text(
+                                "Belum dikenal: $newCount",
+                                color = AccentOrange,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
                     Button(
                         onClick = {
-
-                            if (!scanning) {
-
-                                scanning = true
-                                scanned = false
-                                error = null
-                                devices = emptyList()
-
-                                NetworkScanner.scan(
-                                    context.applicationContext
-                                ) { result, message ->
-
-                                    devices = result
-                                    error = message
-                                    scanned = true
-                                    scanning = false
-                                }
-                            }
+                            startScan()
                         },
-
                         enabled = !scanning,
-
                         modifier = Modifier.fillMaxWidth()
                     ) {
 
@@ -455,6 +495,8 @@ fun DeviceScannerScreen(
                     }
                 }
             }
+
+            // DAFTAR PERANGKAT
 
             Text(
                 "PERANGKAT TERDETEKSI",
@@ -475,11 +517,8 @@ fun DeviceScannerScreen(
                     Text(
                         "Tidak ditemukan perangkat yang merespons. " +
                             "Beberapa perangkat mungkin memblokir pemeriksaan jaringan.",
-
                         color = Color.LightGray,
-
                         modifier = Modifier.padding(16.dp),
-
                         fontSize = 13.sp
                     )
                 }
@@ -487,21 +526,30 @@ fun DeviceScannerScreen(
 
             devices.forEachIndexed { index, device ->
 
+                val isRouter = device.isRouter
+
+                val isTrusted =
+                    !isRouter &&
+                    DeviceTrustStore.isTrusted(context, device)
+
+                val alias =
+                    if (isTrusted) {
+                        DeviceTrustStore.getAlias(context, device)
+                    } else {
+                        null
+                    }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-
                     colors = CardDefaults.cardColors(
                         containerColor = CardBackground
                     ),
-
                     shape = RoundedCornerShape(16.dp)
                 ) {
 
                     Column(
-                        modifier = Modifier.padding(16.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
 
                         Row(
@@ -510,84 +558,135 @@ fun DeviceScannerScreen(
 
                             Text(
                                 "●",
-                                color = AccentGreen,
-                                fontSize = 19.sp
+                                color = when {
+                                    isRouter -> AccentBlue
+                                    isTrusted -> AccentGreen
+                                    else -> AccentOrange
+                                },
+                                fontSize = 20.sp
                             )
 
-                            Spacer(
-                                modifier = Modifier.width(12.dp)
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
 
                             Column(
                                 modifier = Modifier.weight(1f)
                             ) {
 
                                 Text(
-                                    device.deviceName
-                                        ?: if (device.isRouter) {
-                                            "Router Huawei"
-                                        } else {
-                                            "Perangkat ${index + 1}"
-                                        },
-
+                                    when {
+                                        isRouter ->
+                                            device.deviceName ?: "Router"
+                                        isTrusted ->
+                                            alias ?: "Perangkat dikenal"
+                                        else ->
+                                            "Perangkat baru $index"
+                                    },
                                     color = Color.White,
-
                                     fontWeight = FontWeight.Bold,
-
                                     fontSize = 16.sp
                                 )
 
-                                if (device.isRouter) {
-
-                                    Text(
-                                        "ROUTER / GATEWAY",
-                                        color = AccentBlue,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                Text(
+                                    when {
+                                        isRouter -> "ROUTER / GATEWAY"
+                                        isTrusted -> "PERANGKAT TEPERCAYA"
+                                        else -> "BELUM DIKENAL"
+                                    },
+                                    color = when {
+                                        isRouter -> AccentBlue
+                                        isTrusted -> AccentGreen
+                                        else -> AccentOrange
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
 
-                        Divider(
+                        HorizontalDivider(
                             color = Color.DarkGray
                         )
 
                         Text(
                             "Alamat IP",
                             color = Color.Gray,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
 
                         Text(
                             device.ipAddress,
                             color = Color.White,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
 
                         Text(
                             "Alamat MAC",
                             color = Color.Gray,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
 
                         Text(
                             device.macAddress ?: "Tidak diketahui",
                             color = Color.LightGray,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
 
                         Text(
-                            "Status: Merespons jaringan",
-                            color = AccentGreen,
-                            fontSize = 11.sp
+                            when {
+                                isRouter ->
+                                    "Status: Router jaringan"
+                                isTrusted ->
+                                    "Status: Perangkat tepercaya"
+                                else ->
+                                    "Status: Merespons jaringan, identitas belum dikonfirmasi"
+                            },
+                            color = when {
+                                isRouter || isTrusted -> AccentGreen
+                                else -> AccentOrange
+                            },
+                            fontSize = 12.sp
                         )
+
+                        if (!isRouter) {
+
+                            if (isTrusted) {
+
+                                OutlinedButton(
+                                    onClick = {
+
+                                        DeviceTrustStore.removeTrustedDevice(
+                                            context,
+                                            device
+                                        )
+
+                                        refreshTrustedDevices()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "Hapus dari Perangkat Tepercaya"
+                                    )
+                                }
+
+                            } else {
+
+                                Button(
+                                    onClick = {
+                                        selectedDevice = device
+                                        aliasInput = ""
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Kenali Perangkat Ini")
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             Text(
-                "WiFi Guardian • Network Scanner",
+                "WiFi Guardian • Smart Device Identification",
                 color = Color.Gray,
                 fontSize = 11.sp,
                 modifier = Modifier.align(
@@ -595,6 +694,86 @@ fun DeviceScannerScreen(
                 )
             )
         }
+    }
+
+    // DIALOG IDENTIFIKASI PERANGKAT
+
+    selectedDevice?.let { device ->
+
+        AlertDialog(
+            onDismissRequest = {
+                selectedDevice = null
+            },
+
+            title = {
+                Text("Kenali Perangkat")
+            },
+
+            text = {
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+
+                    Text(
+                        "IP: ${device.ipAddress}"
+                    )
+
+                    Text(
+                        "MAC: ${device.macAddress ?: "Tidak diketahui"}"
+                    )
+
+                    Text(
+                        "Masukkan nama agar perangkat mudah dikenali."
+                    )
+
+                    OutlinedTextField(
+                        value = aliasInput,
+                        onValueChange = {
+                            aliasInput = it
+                        },
+                        label = {
+                            Text("Nama perangkat")
+                        },
+                        placeholder = {
+                            Text("Contoh: HP Realme")
+                        },
+                        singleLine = true
+                    )
+                }
+            },
+
+            confirmButton = {
+
+                TextButton(
+                    enabled = aliasInput.trim().isNotEmpty(),
+                    onClick = {
+
+                        DeviceTrustStore.trustDevice(
+                            context,
+                            device,
+                            aliasInput
+                        )
+
+                        refreshTrustedDevices()
+                        selectedDevice = null
+                    }
+                ) {
+                    Text("Simpan")
+                }
+            },
+
+            dismissButton = {
+
+                TextButton(
+                    onClick = {
+                        selectedDevice = null
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
     }
 }
 
@@ -611,17 +790,14 @@ fun FeatureCard(
             .clickable {
                 onClick()
             },
-
         colors = CardDefaults.cardColors(
             containerColor = CardBackground
         ),
-
         shape = RoundedCornerShape(14.dp)
     ) {
 
         Row(
             modifier = Modifier.padding(15.dp),
-
             verticalAlignment = Alignment.CenterVertically
         ) {
 
